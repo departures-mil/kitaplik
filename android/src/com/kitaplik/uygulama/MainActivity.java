@@ -43,6 +43,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     static final String HOST = "kitaplik.local";
+    private com.departuresmil.ortak.FcPaketDeposu depo;
     private static final int REQ_FILE = 10;
     private static final int REQ_NOTIF = 11;
     private static final int REQ_CAM = 12;
@@ -108,11 +109,15 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "KitaplikAndroid");
         fc = new FcBridge(this);
         web.addJavascriptInterface(fc, "AndroidBridge");
+        depo = new com.departuresmil.ortak.FcPaketDeposu(this);
+        web.addJavascriptInterface(depo, "FcPaketDeposu");   // ortak çevrimdışı paket deposu (bütün APK'lar)
         fc.cleanupIfUpdated();
         new Thread(() -> deleteTree(new File(getFilesDir(), "web"))).start();   // ≤2.13 arayüz güncellemeleri (artık kullanılmaz)
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                WebResourceResponse dr = depo.intercept(req);   // https://fc-depo.invalid/<parça>
+                if (dr != null) return dr;
                 Uri u = req.getUrl();
                 if (!HOST.equals(u.getHost())) return githubProxy(req);
                 String path = u.getPath();
