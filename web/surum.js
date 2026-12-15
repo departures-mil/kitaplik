@@ -1,10 +1,10 @@
 /* OTOMATİK: node tools/surum.js (kaynak: package.json + release-notes.json). Elle düzenlemeyin. */
 window.APP_RELEASE = {
- "version": "2.16.6",
+ "version": "2.16.7",
  "notes": {
-  "tr": "Sağ üstteki Güncelle düğmesine bir kez dokunduğunuzda yeni sürüm kontrol edilir ve varsa indirme başlar.",
-  "en": "Tap Update once in the top right to check for a new version and start downloading it if available.",
-  "ar": "اضغط على زر التحديث أعلى الشاشة مرة واحدة للتحقق من وجود إصدار جديد وبدء تنزيله إن توفر."
+  "tr": "Windows uygulamasında Ctrl+F ile ekrandaki kelimeleri arayabilirsiniz.",
+  "en": "Use Ctrl+F to find words on the current screen in the Windows app.",
+  "ar": "يمكنك البحث عن الكلمات في الشاشة الحالية لتطبيق ويندوز باستخدام Ctrl+F."
  }
 };
 window.KITAPLIK_SURUM = window.APP_RELEASE.version;
