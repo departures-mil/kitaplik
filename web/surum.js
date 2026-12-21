@@ -1,10 +1,10 @@
 /* OTOMATİK: node tools/surum.js (kaynak: package.json + release-notes.json). Elle düzenlemeyin. */
 window.APP_RELEASE = {
- "version": "2.16.7",
+ "version": "2.16.9",
  "notes": {
-  "tr": "Windows uygulamasında Ctrl+F ile ekrandaki kelimeleri arayabilirsiniz.",
-  "en": "Use Ctrl+F to find words on the current screen in the Windows app.",
-  "ar": "يمكنك البحث عن الكلمات في الشاشة الحالية لتطبيق ويندوز باستخدام Ctrl+F."
+  "tr": "Kapakları yerel OCR ile okuyun. Kişisel sunucu rehberi ve eşlenmiş cihazlar arasında canlı eşitleme eklendi.",
+  "en": "Read book covers with local OCR. Includes a personal server guide and live sync for paired devices.",
+  "ar": "اقرأ أغلفة الكتب بالتعرف الضوئي المحلي. يتضمن دليل الخادم الشخصي والمزامنة بين الأجهزة المقترنة."
  }
 };
 window.KITAPLIK_SURUM = window.APP_RELEASE.version;

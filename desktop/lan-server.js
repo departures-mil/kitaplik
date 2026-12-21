@@ -99,6 +99,10 @@ async function handle(req, res) {
     }
     bad = 0;
     const p = url.pathname;
+    if (req.method === 'GET' && p === '/lan/events') {
+      const result = await askRenderer(JSON.stringify({ op: 'waitRevision', app: cfg.appId, since: url.searchParams.get('since') || '' }));
+      return send(res, 200, result);
+    }
     if (p === '/lan/ping') return send(res, 200, { ok: true, app: cfg.appId, name: os.hostname(), v: 1 });
     if (p === '/lan/sync' && req.method === 'POST') {
       const body = (await readBody(req)).toString('utf8');

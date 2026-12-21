@@ -136,10 +136,72 @@
 
   /* ---------------- sunucu tarafı (bilgisayar) ---------------- */
 
+  // A connected phone waits for the next committed change on its own paired PC.
+  const liveSession = Math.random().toString(36).slice(2);
+  let liveVersion = 0, localEdits = 0;
+  const liveWaiters = new Set();
+  const version = () => liveSession + '.' + liveVersion;
+  let editTimer;
+  async function sendEdit() {
+    if (isDesk() || document.hidden) return;
+    const m = meta(), p = m.pairs[0];
+    if (!p || m.live === false || !m.auto || sentEdit === localEdits) return;
+    if (running) { editTimer = setTimeout(sendEdit, 300); return; }
+    const edit = localEdits;
+    try { await connect(p, { quiet: true }); sentEdit = edit; if (A.refresh) A.refresh(); }
+    catch { /* liveLoop retries after reconnection */ }
+  }
+  function changed() {
+    if (!A) return;
+    liveVersion++;
+    localEdits++;
+    clearTimeout(editTimer);
+    if (!isDesk()) editTimer = setTimeout(sendEdit, 200);
+    for (const finish of [...liveWaiters]) finish();
+  }
+  async function waitChange(since) {
+    if (meta().live === false) return { ok: false };
+    if (since === version() && liveWaiters.size < 16) {
+      await new Promise(resolve => {
+        const finish = () => { clearTimeout(timer); liveWaiters.delete(finish); resolve(); };
+        const timer = setTimeout(finish, 9000);
+        liveWaiters.add(finish);
+      });
+    }
+    return { ok: true, version: version(), app: A.app };
+  }
+  let currentPair = '', cursor = '', sentEdit = -1;
+  async function liveLoop() {
+    let delay = 300;
+    try {
+      const m = meta(), p = m.pairs[0];
+      if (isDesk() || document.hidden || m.live === false || !m.auto || !p || running) return;
+      const address = base(p.hosts[0], p.port);
+      if (address + p.key !== currentPair) { currentPair = address + p.key; cursor = ''; sentEdit = -1; }
+      const pendingEdit = localEdits;
+      const since = sentEdit === pendingEdit ? cursor : '';
+      const reply = await call('lanHttp', 'GET', address + '/lan/events?since=' + encodeURIComponent(since), '', 13000, p.key);
+      if (reply.status !== 200) { delay = 4500; return; }
+      const event = JSON.parse(reply.body);
+      if (!event.ok || event.app !== A.app || typeof event.version !== 'string') { delay = 4500; return; }
+      const latest = meta();
+      if (latest.live === false || !latest.auto || document.hidden || latest.pairs[0]?.key !== p.key) return;
+      if (cursor !== event.version || sentEdit !== localEdits) {
+        const edit = localEdits;
+        await connect(p, { quiet: true });
+        cursor = event.version;
+        sentEdit = edit;
+        if (A.refresh) A.refresh();
+      }
+    } catch { delay = 2200; }
+    finally { setTimeout(liveLoop, delay); }
+  }
+
   async function serverHandle(text) {
     let p;
     try { p = JSON.parse(text); } catch (e) { return { ok: false, error: 'json' }; }
     if (p.app !== A.app) return { ok: false, error: 'app' };
+    if (p.op === 'waitRevision') return waitChange(p.since);
     const mine = A.account ? A.account() : '';
     if (p.account && mine && p.account !== mine) return { ok: false, error: 'account', account: mine };
     await waitIdle();
@@ -152,6 +214,7 @@
       const ids = photoIds(merged);
       const photos = ids.filter(id => hasPhoto(id));
       A.applyState(merged, rep);
+      if (rep.added || rep.updated || rep.removed) changed();
       const dev = (p.dev && p.dev.name) || '';
       const m = meta(); m.lastIn = { at: Date.now(), dev }; saveMeta(m);
       toast('📶 ' + (dev ? dev + ' ' : '') + tt('from') + ' ✓');
@@ -450,6 +513,13 @@
         <h4>${escH(tt('manual'))}</h4><div class="lanx-row"><input data-x="code" placeholder="${escH(tt('manual_ph'))}"><button class="lanx-btn" data-x="go">${escH(tt('connect'))}</button></div>`;
     }
     html += `<p class="mut">💡 ${escH(tt('tip'))}</p>`;
+    html += '<label><input type="checkbox" data-x="live" ' + (meta().live !== false ? 'checked' : '') + '> Canlı eşitleme</label>';
+    html += `<details><summary>Kendi sunucumla nasıl eşleştiririm?</summary><p>Windows uygulaması kayıtlarını kendi bilgisayarında tutar. Telefon, başka bir ağdayken kişisel WireGuard sunucun üzerinden bu bilgisayara bağlanır. İki cihazda aynı uygulamayı aç. Bu bağlantı için bir Falcon bulut hesabı gerekmez.</p>
+<details open><summary>1 · Sunucuyu hazırla</summary><p>Kendi yönettiğin, internetten erişilebilen bir Linux sunucu seç. Evde sunucu kullanıyorsan modeminde WireGuard için seçtiğin UDP portunu o sunucuya yönlendir. Operatörün gelen bağlantıya izin vermiyorsa genel IP adresi olan kendi sunucunu kullan. Uygulamanın eşitleme portunu internete açma.</p><p>Sunucuda PiVPN kurulumunu başlat, WireGuard seç, cihazların ulaşabildiği sunucu adresini ve UDP portunu gir. Kurulumun sonunda bunları kontrol et. <a href="https://docs.pivpn.io/install/">PiVPN kurulum adımları</a></p></details>
+<details><summary>2 · Her cihaz için ayrı profil oluştur</summary><p>Sunucuda <code>pivpn add</code> çalıştırıp ilk profile <b>bilgisayar</b> adını ver. Komutu tekrarla ve ikinci profile <b>telefon</b> adını ver. Windows ve Android için WireGuard uygulamasını kur. <a href="https://www.wireguard.com/install/">WireGuard indirmeleri</a></p></details>
+<details><summary>3 · Cihazları özel ağa bağla</summary><ol><li>Bilgisayar profilinin .conf dosyasını güvenli biçimde Windows’a aktar. WireGuard’da dosyadan tünel içe aktarmayı seç ve tüneli etkinleştir.</li><li>Sunucuda <code>pivpn -qr</code> çalıştır ve telefon profilini seç. Android’de WireGuard’ın + düğmesinden QR kodunu tara ve tüneli aç. Bu kod telefona özel erişim anahtarı içerir.</li><li>Sunucuda <code>pivpn -c</code> ile her iki cihazın bağlantısını kontrol et. Her profil karşı cihazın tünel IP adresine trafik yönlendirmeli ve sunucu iki eş arasındaki yönlendirmeye izin vermeli. Windows güvenlik duvarında uygulama portuna yalnız kendi telefonunun tünel IP adresinden erişim ver.</li></ol><a href="https://docs.pivpn.io/wireguard/">Profil ve bağlantı yardımı</a></details>
+<details><summary>4 · Uygulamadaki kayıtları eşleştir</summary><p>Kişisel sunucu yolunu kullanmak istiyorsan önce uygulamada etkin bir bulut eşleşmesi varsa bağlantısını kaldır. Windows uygulamasında Wi-Fi eşitlemesini aç. Android’de aynı uygulamanın eşleştirme ekranından Windows’un gösterdiği uygulama QR kodunu tara. Uygulama elle bağlantı sunuyorsa Windows’un WireGuard IPv4 adresini, uygulamanın gösterdiği portu ve eşleşme kodunu gir. Her uygulama için bu adımı tekrarla.</p><p>“Canlı eşitleme” seçeneği olan sürümlerde telefonda bu seçeneği aç. Bilgisayarı ve uygulamayı açık tut.</p></details>
+<details><summary>5 · Farklı ağda tek kelimeyle dene</summary><ol><li>Telefonda Wi-Fi’yi kapat. Mobil veri ve WireGuard açık kalsın.</li><li>Windows’ta deneme kaydı ekle. Telefonda eşitlemeye dokunmadan kaydın görünmesini bekle.</li><li>Tek bir kelimeyi değiştir ve kaydet. Telefonda aynı kaydın yeni metnini kontrol et.</li><li>Telefonda kaydı sil. Windows’ta uygulamanın silme veya arşivleme sonucunu kontrol et.</li></ol><p>Bağlantı kesildiyse iki tüneli ve uygulamaları yeniden aç. QR ile bulunamayan bilgisayarı tünel IP adresiyle ekle. Telefonu kaybedersen sunucuda <code>pivpn remove</code> ile telefon profilini kaldır ve uygulamada eşleşme anahtarını yenile.</p></details></details>`;
     body.innerHTML = html;
   }
 
@@ -469,6 +539,7 @@
     if (!x) return;
     const m = meta();
     switch (x.dataset.x) {
+      case 'live': m.live = x.checked; saveMeta(m); break;
       case 'close': close(); break;
       case 'serve': { const r = await call('lanServe'); if (!r.ok) status('⚠️ ' + (r.error || 'port'), 'err'); await paint(); break; }
       case 'stop': await call('lanStop'); await paint(); break;
@@ -497,6 +568,7 @@
 
   function init(adapter) {
     A = adapter;
+    if (!isDesk()) setTimeout(liveLoop, 1200);
     if (typeof nat().onLanReq === 'function') nat().onLanReq((rid, body) => window.__lanReq && window.__lanReq(rid, body));
     window.__lanReq = async (rid, body) => {
       let r;
@@ -505,5 +577,5 @@
     };
   }
 
-  window.LanCore = { init, open, close, autoTry, merge, canon, parseTarget, available: () => !!(A && has('lanHttp')), busy: () => running };
+  window.LanCore = { changed, init, open, close, autoTry, merge, canon, parseTarget, available: () => !!(A && has('lanHttp')), busy: () => running };
 })();

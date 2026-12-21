@@ -268,7 +268,7 @@
   }
 
   // Yerel zekâ (masaüstü, paket kuruluysa): PaddleOCR PP-OCRv5 + Tesseract — eğik kapak fotoğrafları ve Arapça için çok daha doğru
-  async function ocrYerel(imgs, onStep) {
+  async function ocrYerel(imgs, onStep, raw) {
     var per = [];
     for (var i = 0; i < imgs.length; i++) {
       onStep && onStep('read', i + 1, imgs.length);
@@ -279,10 +279,10 @@
         return { text: it.text.replace(/\s+/g, ' ').trim(), h: (bot - top) * 0.75 / H * 1000, top: top, conf: it.score * 100 };
       }).filter(function (l) { return l.text.replace(/[^\p{L}\p{N}]/gu, '').length >= 2; }).sort(function (a, b) { return a.top - b.top; }) });
     }
-    return extract(per);
+    return raw ? per.flatMap(page => page.lines.map(line => line.text)).join('\n') : extract(per);
   }
-  async function ocr(imgs, onStep) {
-    if (window.FCYZ && await FCYZ.ready('ocr')) { try { onStep && onStep('load'); return await ocrYerel(imgs, onStep); } catch (e) { console.warn('yerel OCR', e); } }
+  async function ocr(imgs, onStep, raw) {
+    if (window.FCYZ && await FCYZ.ready('ocr')) { try { onStep && onStep('load'); return await ocrYerel(imgs, onStep, raw); } catch (e) { console.warn('yerel OCR', e); } }
     onStep && onStep('load');
     var E = await engine();
     var per = [];
@@ -293,8 +293,8 @@
       var tsv = await E.run(bytes);
       per.push({ lines: lines(tsv, h) });
     }
-    return extract(per);
+    return raw ? per.flatMap(page => page.lines.map(line => line.text)).join('\n') : extract(per);
   }
 
-  window.KitaplikOCR = { readBarcodes: readBarcodes, ocr: ocr, findIsbn: findIsbn, _extract: extract };
+  window.KitaplikOCR = { readBarcodes: readBarcodes, ocr: ocr, readPage: image => ocr([image], null, true), findIsbn: findIsbn, _extract: extract };
 })();
