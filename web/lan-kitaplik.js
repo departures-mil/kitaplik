@@ -22,6 +22,19 @@
   var lang = function () { var l = localStorage.getItem('kitaplik.dil') || 'tr'; return /^(tr|en|ar)$/.test(l) ? l : 'tr'; };
   var META = 'kitaplik.wifi';
 
+  function metaKey() {
+    const scope = K.get().settings.syncLibrary || '';
+    if (!scope) return META;
+    const key = META + '.' + scope;
+    // Adopt pre-upgrade pairings once, into the library already on this device.
+    if (!localStorage.getItem(META + '.migrated')) {
+      const old = localStorage.getItem(META);
+      if (old && !localStorage.getItem(key)) localStorage.setItem(key, old);
+      localStorage.setItem(META + '.migrated', scope);
+    }
+    return key;
+  }
+
   LanCore.init({
     app: 'kitaplik',
     native: N,
@@ -29,6 +42,9 @@
     lang: lang,
     isDesktop: function () { return !!DESK; },
     account: function () { var q = K.get(); return String((q.settings && q.settings.libraryCode) || ''); },
+    scope: function () { return K.get().settings.syncLibrary || ''; },
+    canRelay: function () { return !!K.get().settings.firebaseConfig?.projectId; },
+    ackRelay: function (sent, merged) { K.ackRelay(sent, merged); },
     device: function () { return { id: localStorage.getItem('kitaplik.cihaz') || '', name: DESK ? 'Bilgisayar' : 'Telefon' }; },
     exportState: function () {
       var q = K.get(), docs = {};
@@ -56,8 +72,8 @@
       }
       if (window.Kabuk && Kabuk.esitlendi) Kabuk.esitlendi('lan');
     },
-    loadMeta: function () { try { return JSON.parse(localStorage.getItem(META) || '{}'); } catch (e) { return {}; } },
-    saveMeta: function (m) { localStorage.setItem(META, JSON.stringify(m)); },
+    loadMeta: function () { try { return JSON.parse(localStorage.getItem(metaKey()) || '{}'); } catch (e) { return {}; } },
+    saveMeta: function (m) { localStorage.setItem(metaKey(), JSON.stringify(m)); },
     refresh: function () { /* app.js kayıt değişince ekranı kendisi yeniler */ }
   });
 

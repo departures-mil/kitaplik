@@ -180,7 +180,17 @@
       if (address + p.key !== currentPair) { currentPair = address + p.key; cursor = ''; sentEdit = -1; }
       const pendingEdit = localEdits;
       const since = sentEdit === pendingEdit ? cursor : '';
-      const reply = await call('lanHttp', 'GET', address + '/lan/events?since=' + encodeURIComponent(since), '', 13000, p.key);
+      const reply = await call('lanHttp', 'GET', address + '/lan/events?since=' + encodeURIComponent(since), '', 13000, p.key).catch(() => ({ status: 0 }));
+      if ([0, 404, 405].includes(reply.status)) {
+        // The paired PC may still be reachable at another remembered address.
+        // Older peers also support sync without the revision endpoint.
+        const latest = meta();
+        if (latest.auto && latest.live !== false && latest.pairs[0]?.key === p.key) {
+          await connect(p, { quiet: true });
+        }
+        delay = 4500;
+        return;
+      }
       if (reply.status !== 200) { delay = 4500; return; }
       const event = JSON.parse(reply.body);
       if (!event.ok || event.app !== A.app || typeof event.version !== 'string') { delay = 4500; return; }
@@ -203,8 +213,10 @@
     if (p.app !== A.app) return { ok: false, error: 'app' };
     if (p.op === 'waitRevision') return waitChange(p.since);
     const mine = A.account ? A.account() : '';
-    if (p.account && mine && p.account !== mine) return { ok: false, error: 'account', account: mine };
+    if ((p.scope !== undefined && p.scope !== A.scope()) || (p.account && mine && p.account !== mine)) return { ok: false, error: 'account', account: mine };
+    if (p.op === "checkScope") return { ok: true, scope: A.scope(), account: mine };
     await waitIdle();
+    if (mine !== A.account() || (p.scope !== undefined && p.scope !== A.scope())) return { ok: false, error: "account" };
     running = true;
     try {
       const local = A.exportState();
@@ -218,7 +230,7 @@
       const dev = (p.dev && p.dev.name) || '';
       const m = meta(); m.lastIn = { at: Date.now(), dev }; saveMeta(m);
       toast('📶 ' + (dev ? dev + ' ' : '') + tt('from') + ' ✓');
-      return { ok: true, v: 1, account: mine, dev: A.device(), state: local, photos };
+      return { ok: true, v: 1, account: mine, dev: A.device(), state: local, photos, relay: A.canRelay?.() || false };
     } finally { running = false; }
   }
 
@@ -247,7 +259,8 @@
 
   async function locate(t, quiet, step) {
     for (const h of t.hosts) {
-      const r = await ping(h, t);
+      let r;
+      try { r = await ping(h, t); } catch { continue; }
       if (r === 'ok') return h;
       if (r === 'key' || r === 'app') throw new Error(r === 'key' ? 'e_key' : 'e_app');
     }
@@ -269,14 +282,20 @@
       const host = await locate(t, opts.quiet, step);
       if (!host) throw new Error('e_find');
       step(tt('sending'));
+      const scope = A.scope(), account = A.account();
+      const probe = await call('lanHttp', 'POST', base(host,t.port) + '/lan/sync',
+        JSON.stringify({op:'checkScope',app:A.app,scope,account,state:{docs:{},dels:{}}}), 6000, t.key);
+      const peer = JSON.parse(probe.body);
+      if (!peer.ok || (peer.scope !== undefined && peer.scope !== scope) || (peer.account || '') !== account || scope !== A.scope()) throw new Error('e_acc');
       const local = A.exportState();
-      const body = JSON.stringify({ v: 1, app: A.app, account: A.account ? A.account() : '', dev: A.device(), state: local });
+      const body = JSON.stringify({ v: 1, app: A.app, scope, account, dev: A.device(), state: local });
       const r = await call('lanHttp', 'POST', base(host, t.port) + '/lan/sync', body, 180000, t.key);
       if (r.status === 403) throw new Error('e_key');
       let j = null;
       try { j = JSON.parse(r.body); } catch (e) { /* */ }
       if (!j) throw new Error(tt('e_net') + (r.body ? ': ' + String(r.body).slice(0, 80) : ''));
       if (!j.ok) throw new Error(j.error === 'account' ? 'e_acc' : j.error === 'app' ? 'e_app' : String(j.error || 'error'));
+      if (scope !== A.scope() || account !== A.account()) throw new Error('e_acc');
       step(tt('merging'));
       const merged = merge(local, j.state);
       merged.dels = pruneDels(merged.dels);
@@ -284,6 +303,7 @@
       const final = canon(now.docs) === canon(local.docs) ? merged : merge(now, j.state);
       const rep = summary(now, final);
       A.applyState(final, rep);
+      if (j.relay && scope && scope === A.scope()) A.ackRelay?.(local.docs, final.docs);
       // fotoğraflar / dosyalar: yalnızca eksik taraf alır
       const remote = new Set(j.photos || []);
       const ids = photoIds(final);
@@ -577,5 +597,5 @@
     };
   }
 
-  window.LanCore = { changed, init, open, close, autoTry, merge, canon, parseTarget, available: () => !!(A && has('lanHttp')), busy: () => running };
+  window.LanCore = { prefersLan: () => !!A && !isDesk() && meta().auto && meta().live !== false && !!meta().pairs.length, changed, init, open, close, autoTry, merge, canon, parseTarget, available: () => !!(A && has('lanHttp')), busy: () => running };
 })();
