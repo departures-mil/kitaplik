@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('kitaplikDesktop', {
   openUrl: (url) => ipcRenderer.send('open-url', url),
   // Wi‑Fi ile internetsiz eşitleme
   onLanReq: (fn) => ipcRenderer.on('lanReq', (_e, rid, body) => fn(rid, body)),
+  loadSyncEdits: scope => ipcRenderer.sendSync('kitaplik:sync-edits', scope),
+  saveSyncEdits: (scope, edits) => ipcRenderer.sendSync('kitaplik:sync-edits', scope, edits),
   lanInfo: () => lanSync('lanInfo'),
   lanIps: () => lanSync('lanIps'),
   lanReply: (rid, json) => lanSync('lanReply', rid, json),

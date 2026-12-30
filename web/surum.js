@@ -1,10 +1,10 @@
 /* OTOMATİK: node tools/surum.js (kaynak: package.json + release-notes.json). Elle düzenlemeyin. */
 window.APP_RELEASE = {
- "version": "2.16.10",
+ "version": "2.16.11",
  "notes": {
-  "tr": "Eşlenmiş cihazlarda Wi-Fi eşitlemesi yeniden bağlanır. Bekleyen değişiklikler ilgili kitaplıkta saklanır.",
-  "en": "Paired devices reconnect over Wi-Fi. Pending changes are saved with their library.",
-  "ar": "تُعيد الأجهزة المقترنة الاتصال عبر الشبكة المحلية، وتُحفظ التغييرات المعلقة في مكتبتها."
+  "tr": "Bekleyen eşitleme değişiklikleri diske yazılır. Uygulama aniden durdurulursa son düzenleme yeniden açılışta kurtarılır.",
+  "en": "Pending sync changes are saved to disk. The last edit is recovered when the app reopens after a forced stop.",
+  "ar": "تُحفظ تغييرات المزامنة المعلقة على القرص ويُستعاد آخر تعديل عند فتح التطبيق بعد إيقافه قسرًا."
  }
 };
 window.KITAPLIK_SURUM = window.APP_RELEASE.version;

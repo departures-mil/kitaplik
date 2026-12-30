@@ -394,6 +394,13 @@ public class MainActivity extends Activity {
 
     /** window.KitaplikAndroid — web uygulamasının kullandığı köprü. */
     class Bridge {
+        @JavascriptInterface public String loadSyncEdits(String scope) {
+            return getSharedPreferences("syncEdits", MODE_PRIVATE).getString(scope, "[]");
+        }
+        @JavascriptInterface public boolean saveSyncEdits(String scope, String edits) {
+            return getSharedPreferences("syncEdits", MODE_PRIVATE).edit().putString(scope, edits).commit();
+        }
+
         @JavascriptInterface
         public void setReminders(String json) {
             Reminders.replaceAll(getApplicationContext(), json);

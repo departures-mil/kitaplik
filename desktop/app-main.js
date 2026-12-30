@@ -183,6 +183,19 @@ app.whenReady().then(() => {
 app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (SMOKE) app.quit(); /* yoksa tepside çalışmaya devam */ });
 
+ipcMain.on('kitaplik:sync-edits', (event, scope, edits) => {
+  const key = require('crypto').createHash('sha256').update(scope).digest('hex');
+  const file = path.join(app.getPath('userData'), 'sync-edits-' + key + '.json');
+  try {
+    if (edits === undefined) {
+      event.returnValue = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '[]';
+    } else {
+      fs.writeFileSync(file + '.tmp', edits, { flush: true });
+      fs.renameSync(file + '.tmp', file);
+      event.returnValue = true;
+    }
+  } catch (error) { event.returnValue = edits === undefined ? '[]' : false; }
+});
 ipcMain.on('kitaplik:info', (e) => {
   e.returnValue = { version: VERSION, legacy: LEGACY, platform: process.platform, packaged: app.isPackaged };
 });

@@ -17,7 +17,7 @@ function bindLibrary(config, code) {
   localStorage.setItem(Cp, JSON.stringify(qe));
   location.reload();
 }
-function _p(){try{let r=localStorage.getItem(Cp);qe=r?JSON.parse(r):fp()}catch{qe=fp()}for(let r of Hi)qe[r]??(qe[r]={});qe.settings??(qe.settings={});qe.settings.syncLibrary ||= libraryScope(qe.settings);Ui()}function Ui(){window.LanCore?.changed?.();localStorage.setItem(Cp,JSON.stringify(qe))}function bo(r){Dp.add(r)}function oB(r){for(let e of Dp)e(r)}function Ue(r){return Object.values(qe[r]).filter(e=>!e.deleted&&!e.archived)}function tt(r,e){let t=qe[r][e];return t&&!t.deleted?t:null}function Rt(r,e){var n;let t={...e,id:e.id||yy(),updatedAt:Date.now(),deleted:!1};return t.createdAt||(t.createdAt=((n=qe[r][t.id])==null?void 0:n.createdAt)||t.updatedAt),qe[r][t.id]=t,saveEdit(r,t),oB({col:r,rec:t,local:!0}),t}function qi(r,e){let t=qe[r][e];if(!t)return;let n={...t,deleted:!0,updatedAt:Date.now()};qe[r][e]=n,saveEdit(r,n),oB({col:r,rec:n,local:!0})}function uB(r,e){if(!Hi.includes(r)||!(e!=null&&e.id))return!1;let t=qe[r][e.id];if(t&&(t.updatedAt||0)>=(e.updatedAt||0))return!1;if(t&&!t.deleted&&e.deleted){let a=e.updatedAt||Date.now();e={...t,archived:!0,archivedAt:t.archivedAt||a,updatedAt:a,deleted:!1}}else if(t&&!t.deleted&&window.__kitaplikYedek)try{window.__kitaplikYedek(r,t,e)}catch{}return qe[r][e.id]=e,Ui(),oB({col:r,rec:e,local:!1}),!0}function yp(){let r=[];for(let e of Hi)for(let t of Object.values(qe[e]))r.push([e,t]);return r}window.__kitaplikLan={ackRelay(sent,merged){
+function _p(){try{let r=localStorage.getItem(Cp);qe=r?JSON.parse(r):fp()}catch{qe=fp()}for(let r of Hi)qe[r]??(qe[r]={});qe.settings??(qe.settings={});qe.settings.syncLibrary ||= libraryScope(qe.settings);restoreEdits();Ui()}function Ui(){window.LanCore?.changed?.();localStorage.setItem(Cp,JSON.stringify(qe))}function bo(r){Dp.add(r)}function oB(r){for(let e of Dp)e(r)}function Ue(r){return Object.values(qe[r]).filter(e=>!e.deleted&&!e.archived)}function tt(r,e){let t=qe[r][e];return t&&!t.deleted?t:null}function Rt(r,e){var n;let t={...e,id:e.id||yy(),updatedAt:Date.now(),deleted:!1};return t.createdAt||(t.createdAt=((n=qe[r][t.id])==null?void 0:n.createdAt)||t.updatedAt),qe[r][t.id]=t,saveEdit(r,t),oB({col:r,rec:t,local:!0}),t}function qi(r,e){let t=qe[r][e];if(!t)return;let n={...t,deleted:!0,updatedAt:Date.now()};qe[r][e]=n,saveEdit(r,n),oB({col:r,rec:n,local:!0})}function uB(r,e){if(!Hi.includes(r)||!(e!=null&&e.id))return!1;let t=qe[r][e.id];if(t&&(t.updatedAt||0)>=(e.updatedAt||0))return!1;if(t&&!t.deleted&&e.deleted){let a=e.updatedAt||Date.now();e={...t,archived:!0,archivedAt:t.archivedAt||a,updatedAt:a,deleted:!1}}else if(t&&!t.deleted&&window.__kitaplikYedek)try{window.__kitaplikYedek(r,t,e)}catch{}return qe[r][e.id]=e,Ui(),oB({col:r,rec:e,local:!1}),!0}function yp(){let r=[];for(let e of Hi)for(let t of Object.values(qe[e]))r.push([e,t]);return r}window.__kitaplikLan={ackRelay(sent,merged){
  const pending=qe.syncPending;
  if(!pending)return;
  for(const key of Object.keys(pending)){
@@ -87,10 +87,31 @@ async function flushRecords() {
     if(target===Qt && Object.keys(pending).length)scheduleFlush(5000);
   }
 }
-function saveEdit(col,record) {
-  if(qe.settings.syncLibrary) {
+function editStore() { return window.KitaplikAndroid || window.kitaplikDesktop; }
+function restoreEdits() {
+  const store = editStore(), scope = qe.settings.syncLibrary || "";
+  if (!store?.loadSyncEdits) return;
+  const edits = JSON.parse(store.loadSyncEdits(scope) || "[]");
+  for (const [col, rec] of edits) {
+    if (!Hi.includes(col) || !rec?.id || (qe[col][rec.id]?.updatedAt ?? -1) >= rec.updatedAt) continue;
+    qe[col][rec.id] = rec;
     qe.syncPending ||= {};
-    qe.syncPending[JSON.stringify([col,record.id])]=record.updatedAt;
+    qe.syncPending[JSON.stringify([col,rec.id])] = rec.updatedAt;
+  }
+}
+function saveEdit(col,record) {
+  const scope = qe.settings.syncLibrary || "";
+  qe.syncPending ||= {};
+  qe.syncPending[JSON.stringify([col,record.id])] = record.updatedAt;
+  const store = editStore();
+  if (store?.saveSyncEdits) {
+    const edits = [];
+    for (const key of Object.keys(qe.syncPending)) {
+      const [collection,id] = JSON.parse(key);
+      const current = qe[collection]?.[id];
+      if (current) edits.push([collection,current]);
+    }
+    if (!store.saveSyncEdits(scope, JSON.stringify(edits))) throw Error("Pending changes could not be saved");
   }
   Ui();
   scheduleFlush(window.LanCore?.prefersLan?.() ? 2200 : 0);
