@@ -8,7 +8,8 @@
   ];
   if (window.windowsModel) models.push({id:'vscode-local',vision:true});
   const native = () => window.windowsModel || window.KitaplikAndroid;
-  const account = () => localStorage.getItem('mobileModel.account') || 'default';
+  const accountSetting = visual => window.windowsModel && visual ? 'windowsModel.visionAccount' : 'mobileModel.account';
+  const account = visual => localStorage.getItem(accountSetting(visual)) || 'default';
   const waiting = new Map();
   let sequence = 0;
   window.mobileModelResult = function (id, answer) {
@@ -22,15 +23,15 @@
   function available(visual) {
     const model = selection(visual);
     if (window.windowsModel) return !!model && (!visual || model.vision);
-    return !!(model && native() && native().modelKeyHas && native().modelKeyHas(account()) && navigator.onLine && (!visual || model.vision) &&
+    return !!(model && native() && native().modelKeyHas && native().modelKeyHas(account(visual)) && navigator.onLine && (!visual || model.vision) &&
       !FC.storage.get('update.localOnly', false));
   }
   function card(description, visual) {
     const lang = FC.i18n.lang();
     const hint = {tr:'DeepSeek ve Qwen 4 için WireGuard tünelini açın.', en:'Enable the WireGuard tunnel for DeepSeek and Qwen 4.', ar:'فعّل نفق WireGuard لخدمتي DeepSeek وQwen 4.'};
     const box = FC.ui.card({title:'VS Code · api.blackrock.build', desc:description + ' ' + (hint[lang] || hint.en)});
-    const login = FC.ui.el('input', {type:'text', value:account(), maxlength:200, placeholder:'Account'});
-    login.onchange = () => { localStorage.setItem('mobileModel.account', login.value.trim() || 'default'); input.value = ''; };
+    const login = FC.ui.el('input', {type:'text', value:account(visual), maxlength:200, placeholder:'Account'});
+    login.onchange = () => { localStorage.setItem(accountSetting(visual), login.value.trim() || 'default'); input.value = ''; };
     const select = document.createElement('select');
     const offline = {tr:'Cihazda işle', en:'Process on device', ar:'المعالجة على الجهاز'};
     select.add(new Option(offline[lang] || offline.en, ''));
@@ -42,16 +43,16 @@
       input.value = ''; input.disabled = !select.value || select.value === 'vscode-local';
       localStorage.setItem(setting(visual), select.value);
     };
-    input.onchange = () => { if (input.value.trim() && native().modelKeySave(account(), input.value.trim())) input.value = ''; };
+    input.onchange = () => { if (input.value.trim() && native().modelKeySave(account(visual), input.value.trim())) input.value = ''; };
     box.append(select, login, input);
     return box;
   }
   async function request(messages, visual) {
     if (window.windowsModel && selection(visual)) {
       const selected = selection(visual);
-      const send = model => window.windowsModel.request(account(),JSON.stringify({model,messages,temperature:0}));
+      const send = model => window.windowsModel.request(account(visual),JSON.stringify({model,messages,temperature:0}));
       let reply;
-      if (selected.id !== 'vscode-local' && (!visual || selected.vision) && native().modelKeyHas(account()) && navigator.onLine && !FC.storage.get('update.localOnly',false)) reply = await send(selected.id);
+      if (selected.id !== 'vscode-local' && (!visual || selected.vision) && native().modelKeyHas(account(visual)) && navigator.onLine && !FC.storage.get('update.localOnly',false)) reply = await send(selected.id);
       if (!reply) reply = await send('vscode-local');
       if (!reply) throw Error('OFFLINE');
       return JSON.parse(reply).choices[0].message.content;
@@ -65,7 +66,7 @@
         clearTimeout(timer); waiting.delete(id);
         if (answer) resolve(answer); else reject(new Error('OFFLINE'));
       });
-      try { native().modelRequest(id, account(), body); }
+      try { native().modelRequest(id, account(visual), body); }
       catch (error) { window.mobileModelResult(id, ''); }
     });
     return JSON.parse(response).choices[0].message.content;

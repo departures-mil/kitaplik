@@ -213,3 +213,19 @@ test('Android vision request requires a compatible selected model and device cre
   model.offline = false; model.id = 'DeepSeek-V4.1-Flash-1214-UNCENSORED'; await assert.rejects(client.request([], true));
   assert.equal(calls.length, 1);
 });
+
+test('Windows page OCR and assistant send through their own selected accounts', async () => {
+  const prefs = new Map([
+    ['windowsModel.visionAccount','qa-library'], ['mobileModel.account','qa-advisor'],
+    ['windowsModel.vision','Qwen-4-35B-A3B-Abliterated'], ['mobileModel.selection','DeepSeek-V4.1-Flash-1214-UNCENSORED']
+  ]);
+  const requests = [];
+  const env = {window:{windowsModel:{modelKeyHas:()=>true, request:async (account,body)=>{
+    requests.push([account,JSON.parse(body).model]);
+    return JSON.stringify({choices:[{message:{content:'Synthetic sample'}}]});
+  }}}, localStorage:{getItem:k=>prefs.get(k)}, navigator:{onLine:true}, FC:{storage:{get:()=>false}}};
+  vm.runInNewContext(R('web/mobile-model.js'), env);
+  await env.window.MobileModel.request([],true);
+  await env.window.MobileModel.request([],false);
+  assert.deepEqual(requests,[['qa-library',prefs.get('windowsModel.vision')],['qa-advisor',prefs.get('mobileModel.selection')]]);
+});
