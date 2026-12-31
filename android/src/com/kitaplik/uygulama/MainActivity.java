@@ -394,6 +394,15 @@ public class MainActivity extends Activity {
 
     /** window.KitaplikAndroid — web uygulamasının kullandığı köprü. */
     class Bridge {
+        @JavascriptInterface public boolean modelKeySave(String account, String key) {
+            return ModelCredentials.save(MainActivity.this, account, key);
+        }
+        @JavascriptInterface public boolean modelKeyHas(String account) {
+            return ModelCredentials.has(MainActivity.this, account);
+        }
+        @JavascriptInterface public void modelRequest(String id, String account, String body) {
+            ModelRequest.send(web, id, account, body);
+        }
         @JavascriptInterface public String loadSyncEdits(String scope) {
             return getSharedPreferences("syncEdits", MODE_PRIVATE).getString(scope, "[]");
         }

@@ -195,3 +195,21 @@ test('2.15.2: Arapçada ödünç satırı çevrilir, firebaseConfig alanı solda
   assert.strictEqual(t('Verildi: 24.11.2026 • İade: 01.12.2026'), 'أُعير: 24.11.2026 • أُعيد: 01.12.2026');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'web', 'style.css'), 'utf8'), /#fbcfg[^{]*\{[^}]*direction: ltr/);
 });
+
+test('Android vision request requires a compatible selected model and device credential', async () => {
+  const model = {id:'Qwen-4-35B-A3B-Abliterated', has:true, offline:false};
+  const calls = [];
+  const env = {window:{}, localStorage:{getItem:k=>k.endsWith('selection') ? model.id : 'test'},
+    navigator:{onLine:true}, FC:{storage:{get:()=>model.offline}}, setTimeout, clearTimeout};
+  env.window.KitaplikAndroid = {modelKeyHas:()=>model.has, modelRequest(id, account, body) {
+    calls.push(JSON.parse(body));
+    env.window.mobileModelResult(id, JSON.stringify({choices:[{message:{content:'Synthetic Book'}}]}));
+  }};
+  vm.runInNewContext(R('web/mobile-model.js'), env);
+  const client = env.window.MobileModel;
+  assert.equal(await client.request([{role:'user',content:'Synthetic book photo'}], true), 'Synthetic Book');
+  model.has = false; await assert.rejects(client.request([], true));
+  model.has = true; model.offline = true; await assert.rejects(client.request([], true));
+  model.offline = false; model.id = 'DeepSeek-V4.1-Flash-1214-UNCENSORED'; await assert.rejects(client.request([], true));
+  assert.equal(calls.length, 1);
+});

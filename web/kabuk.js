@@ -154,14 +154,14 @@
   try { if (ESKI && FC.storage.get('onboarding.done', null) == null) FC.storage.set('onboarding.done', true); } catch (e) { /* yoksay */ }
   // Kendi Gemini anahtarı: çekirdek (fc.ai) ↔ uygulama (kitaplik.geminiKey)
   try { var gk = localStorage.getItem('kitaplik.geminiKey'); if (gk && !FC.storage.get('ai', null)) FC.storage.set('ai', { provider: 'gemini', key: gk }); } catch (e) { /* yoksay */ }
-  FC.init({ app: APP, repo: REPO, version: VER, setupChannel: FC.host.kind === 'android' ? undefined : 'win-setup', announcements: true, whatsnew: false, onboarding: false });
+  FC.init({ app: APP, repo: REPO, agent: AND ? MobileModel.agent(APP) : undefined, version: VER, setupChannel: FC.host.kind === 'android' ? undefined : 'win-setup', announcements: true, whatsnew: false, onboarding: false });
 
   function ayar() { try { return JSON.parse(localStorage.getItem('kitaplik.v2') || '{}').settings || {}; } catch (e) { return {}; } }
   function projeId() { var a = ayar(), fc = a.firebaseConfig; try { if (typeof fc === 'string') fc = JSON.parse(fc); } catch (e) { fc = null; } return (a.libraryCode && fc && fc.projectId) || ''; }
   var bekleyenFb = null;
   function OB() {
     return {
-      firebase: !projeId(), ai: true,
+      firebase: !projeId(), ai: !AND,
       onFirebase: function (cfg) { bekleyenFb = cfg; },
       onAi: function (a) {
         if (!a || !a.key) return;
@@ -287,6 +287,14 @@
     return c;
   }
   function aiKart() {
+    if (AND) {
+      var notice = {
+        tr:'Seçilen kitap fotoğraflarını ve asistan kullanım sayılarını modele göndermeye izin vermek için bir model seçin. Cihazda işlem seçeneği yerel OCR kullanır.',
+        en:'Select a model to allow processing of selected book photos and assistant usage counts. On-device processing uses local OCR.',
+        ar:'اختر نموذجًا للسماح بمعالجة صور الكتب المحددة وإحصاءات الاستخدام. تستخدم المعالجة على الجهاز قراءة النصوص محليًا.'
+      };
+      return MobileModel.card(notice[FC.i18n.lang()] || notice.en, true);
+    }
     var c = ui.card({ key: 'kitaplik-ai', title: T('kb.ai'), icon: 'sparkles', desc: T('kb.ai.desc') });
     var cur = ''; try { cur = localStorage.getItem('kitaplik.geminiKey') || ''; } catch (e) { /* yoksay */ }
     var durum = ui.el('div.notice' + (cur ? '.ok' : ''), { text: cur ? T('kb.ai.var') : T('kb.ai.yok') });
@@ -365,5 +373,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else setTimeout(basla, 0);
 
-  window.Kabuk = { ayarlar: ayarlar, cizildi: cizildi, bridge: bridge, legacy: LEGACY || LEGACY_ANDROID, esitlendi: function () { if (tb) tb.setSync(syncDurum()); }, sekme: sekme };
+  window.Kabuk = { modelCard: aiKart, ayarlar: ayarlar, cizildi: cizildi, bridge: bridge, legacy: LEGACY || LEGACY_ANDROID, esitlendi: function () { if (tb) tb.setSync(syncDurum()); }, sekme: sekme };
 })();

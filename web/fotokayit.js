@@ -158,6 +158,10 @@
       autoSave = au.checked; try { localStorage.setItem('kitaplik.fotoOtoKaydet', autoSave ? '1' : '0'); } catch (e) {}
     });
     q('#pfKey').addEventListener('click', function () {
+      if (isAndroid) {
+        FC.ui.modal({title:'VS Code', body:Kabuk.modelCard()});
+        return;
+      }
       var cur = ''; try { cur = localStorage.getItem('kitaplik.geminiKey') || ''; } catch (e) {}
       var v = window.prompt(T.keyAsk, cur);
       if (v === null) return;
@@ -326,6 +330,14 @@
   SCHEMA.properties.coverPhoto = { type: 'INTEGER' };
 
   async function askAI(b64s) {
+    if (isAndroid) {
+      var content = [{type:'text', text:PROMPT + ' Return one JSON object with fields: ' + FIELDS.concat(['notes','coverPhoto']).join(', ')}];
+      b64s.forEach(function (data) { content.push({type:'image_url', image_url:{url:'data:image/jpeg;base64,' + data}}); });
+      var text = await MobileModel.request([{role:'user',content:content}], true);
+      var book = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
+      if (!book || typeof book !== 'object' || !FIELDS.some(function (key) { return typeof book[key] === 'string' && book[key].trim(); })) throw new Error('OCR');
+      return book;
+    }
     var key = await apiKey();
     if (!key) { remoteKey = null; throw new Error(T.noKey); }
     var parts = [{ text: PROMPT }];
@@ -481,6 +493,7 @@
   }
   var keyKnown = null;
   function apiKeyCached() {
+    if (isAndroid) return MobileModel.available(true);
     if (keyKnown === null) { keyKnown = false; apiKey().then(function (k) { keyKnown = !!k; if (k) refreshChip(); }); }
     return keyKnown;
   }
@@ -527,7 +540,7 @@
       var isbn = await findBarcode(imgs);
 
       var ai = null, aiErr = '';
-      if (navigator.onLine) {
+      if (navigator.onLine && (!isAndroid || MobileModel.available(true))) {
         status(T.ai, 'busy');
         try { ai = await askAI(imgs.map(function (im) { return toJpeg(im, 1600, 0.85); })) || {}; } catch (e) { aiErr = e.message; ai = null; }
       } else aiErr = T.offline;
@@ -546,7 +559,7 @@
       isbn = isbn || normIsbn(ai.isbn);
       var ext = {};
       var weak = !ai.title || !ai.author || !ai.publisher || !ai.printYear || !ai.pageCount;
-      if (isbn && weak && navigator.onLine) { status(T.lookup, 'busy'); ext = await lookupIsbn(isbn); }
+      if (!isAndroid && isbn && weak && navigator.onLine) { status(T.lookup, 'busy'); ext = await lookupIsbn(isbn); }
 
       var data = {};
       FIELDS.forEach(function (f) { data[f] = (offline ? ext[f] || ai[f] : ai[f] || ext[f]) || ''; });
