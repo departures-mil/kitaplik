@@ -46,6 +46,7 @@ ipcMain.handle('model:request',async (event,account,body) => {
         : entries.find(m => m.id === 'qwen3.5-9b') || entries.find(m => !/embed|rerank/i.test(m.id));
       if (!model) return '';
       data.model = model.id;
+      if (model.id === 'qwen3.5-9b') data.chat_template_kwargs = {enable_thinking:false};
     } else {
       if (!onlineModels.has(data.model)) return '';
       headers.Authorization = 'Bearer ' + safeStorage.decryptString(fs.readFileSync(filename(account)));
