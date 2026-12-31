@@ -1,10 +1,10 @@
 /* OTOMATİK: node tools/surum.js (kaynak: package.json + release-notes.json). Elle düzenlemeyin. */
 window.APP_RELEASE = {
- "version": "2.16.16",
+ "version": "2.16.17",
  "notes": {
-  "tr": "Windows ayarlarında mevcut yapay zekâ işlevleri için VS Code modeli ve hesap seçimi eklendi. Anahtarları Windows korur.",
-  "en": "Choose a VS Code model and account for existing Windows AI features in Settings. Windows protects saved credentials.",
-  "ar": "اختر نموذج VS Code والحساب لميزات الذكاء الاصطناعي الحالية في إعدادات ويندوز. يحمي ويندوز المفاتيح المحفوظة."
+  "tr": "Mevcut yapay zekâ işlevlerinde metin ve görsel için uygun varsayılan model seçilir. Açık cihaz tercihleri korunur.",
+  "en": "Existing AI features select the default model for text or images and retain explicit device preferences.",
+  "ar": "تختار ميزات الذكاء الاصطناعي الحالية النموذج الافتراضي للنصوص أو الصور وتحفظ تفضيلات الجهاز الصريحة."
  }
 };
 window.KITAPLIK_SURUM = window.APP_RELEASE.version;

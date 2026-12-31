@@ -18,12 +18,22 @@
   };
   function setting(visual) { return window.windowsModel && visual ? 'windowsModel.vision' : 'mobileModel.selection'; }
   function selection(visual) {
-    return models.find(m => m.id === localStorage.getItem(setting(visual)));
+    const saved = localStorage.getItem(setting(visual));
+    const selected = models.find(model => model.id === saved);
+    if (saved != null && !selected) return undefined;
+    if (visual && (!selected || !selected.vision)) return models[1];
+    return selected || models[0];
+  }
+  function onlineAllowed(visual) {
+    const saved = localStorage.getItem(setting(visual));
+    const consent = localStorage.getItem('mobileModel.allowOnline.' + setting(visual));
+    if (consent === 'yes' || consent === 'no') return consent === 'yes';
+    return models.some(m => m.id === saved && m.id !== 'vscode-local' && (!visual || m.vision));
   }
   function available(visual) {
     const model = selection(visual);
     if (window.windowsModel) return !!model && (!visual || model.vision);
-    return !!(model && native() && native().modelKeyHas && native().modelKeyHas(account(visual)) && navigator.onLine && (!visual || model.vision) &&
+    return !!(onlineAllowed(visual) && model && native() && native().modelKeyHas && native().modelKeyHas(account(visual)) && navigator.onLine && (!visual || model.vision) &&
       !FC.storage.get('update.localOnly', false));
   }
   function card(description, visual) {
@@ -44,7 +54,11 @@
       localStorage.setItem(setting(visual), select.value);
     };
     input.onchange = () => { if (input.value.trim() && native().modelKeySave(account(visual), input.value.trim())) input.value = ''; };
-    box.append(select, login, input);
+    const permission = FC.ui.el('input', {type:'checkbox'});
+    permission.checked = onlineAllowed(visual);
+    permission.onchange = () => localStorage.setItem('mobileModel.allowOnline.' + setting(visual), permission.checked ? 'yes' : 'no');
+    const labels = {tr:'Bu işlev için çevrimiçi işlemeye izin ver',en:'Allow online processing for this feature',ar:'السماح بالمعالجة عبر الإنترنت لهذه الميزة'};
+    box.append(select, login, input, FC.ui.el('label', null, [permission, labels[lang] || labels.en]));
     return box;
   }
   async function request(messages, visual) {
@@ -52,13 +66,13 @@
       const selected = selection(visual);
       const send = model => window.windowsModel.request(account(visual),JSON.stringify({model,messages,temperature:0}));
       let reply;
-      if (selected.id !== 'vscode-local' && (!visual || selected.vision) && native().modelKeyHas(account(visual)) && navigator.onLine && !FC.storage.get('update.localOnly',false)) reply = await send(selected.id);
+      if (onlineAllowed(visual) && selected.id !== 'vscode-local' && (!visual || selected.vision) && native().modelKeyHas(account(visual)) && navigator.onLine && !FC.storage.get('update.localOnly',false)) reply = await send(selected.id);
       if (!reply) reply = await send('vscode-local');
       if (!reply) throw Error('OFFLINE');
       return JSON.parse(reply).choices[0].message.content;
     }
     if (!available(visual)) throw new Error('OFFLINE');
-    const body = JSON.stringify({model:selection().id, messages, temperature:0});
+    const body = JSON.stringify({model:selection(visual).id, messages, temperature:0});
     const id = String(++sequence);
     const response = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => window.mobileModelResult(id, ''), 25000);

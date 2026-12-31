@@ -40,7 +40,10 @@ ipcMain.handle('model:request',async (event,account,body) => {
     if (device) {
       const list = await fetch('http://127.0.0.1:18234/v1/models',{redirect:'error',signal:AbortSignal.timeout(2500)});
       const visual = data.messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'));
-      const model = (await list.json()).data.find(m => visual ? /(?:-vl|vision)/i.test(m.id) : !/embed|rerank/i.test(m.id));
+      const entries = (await list.json()).data;
+      const model = visual
+        ? entries.find(m => m.architecture?.input_modalities?.includes('image') || /(?:-vl|vision)/i.test(m.id))
+        : entries.find(m => m.id === 'qwen3.5-9b') || entries.find(m => !/embed|rerank/i.test(m.id));
       if (!model) return '';
       data.model = model.id;
     } else {
