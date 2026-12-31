@@ -541,7 +541,7 @@
 
       var ai = null, aiErr = '';
       if (navigator.onLine && (!isAndroid || MobileModel.available(true))) {
-        status(T.ai, 'busy');
+        status(isAndroid ? 'VS Code · ' + MobileModel.selection().id : T.ai, 'busy');
         try { ai = await askAI(imgs.map(function (im) { return toJpeg(im, 1600, 0.85); })) || {}; } catch (e) { aiErr = e.message; ai = null; }
       } else aiErr = T.offline;
 
@@ -559,7 +559,8 @@
       isbn = isbn || normIsbn(ai.isbn);
       var ext = {};
       var weak = !ai.title || !ai.author || !ai.publisher || !ai.printYear || !ai.pageCount;
-      if (!isAndroid && isbn && weak && navigator.onLine) { status(T.lookup, 'busy'); ext = await lookupIsbn(isbn); }
+      var catalogAllowed = !isAndroid || (MobileModel.selection() && !FC.storage.get('update.localOnly', false) && FC.storage.get('catalog.allowIsbn', false));
+      if (catalogAllowed && isbn && weak && navigator.onLine) { status(T.lookup, 'busy'); ext = await lookupIsbn(isbn); }
 
       var data = {};
       FIELDS.forEach(function (f) { data[f] = (offline ? ext[f] || ai[f] : ai[f] || ext[f]) || ''; });

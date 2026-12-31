@@ -293,7 +293,15 @@
         en:'Select a model to allow processing of selected book photos and assistant usage counts. On-device processing uses local OCR.',
         ar:'اختر نموذجًا للسماح بمعالجة صور الكتب المحددة وإحصاءات الاستخدام. تستخدم المعالجة على الجهاز قراءة النصوص محليًا.'
       };
-      return MobileModel.card(notice[FC.i18n.lang()] || notice.en, true);
+      var card = MobileModel.card(notice[FC.i18n.lang()] || notice.en, true);
+      var title = {tr:'Çevrimiçi modda eksik kitap bilgilerini tamamlamak için ISBN’yi Google Books ve Open Library’ye gönder.',
+        en:'In online mode, send the ISBN to Google Books and Open Library to fill missing book details.',
+        ar:'في وضع الاتصال، أرسل رقم ISBN إلى Google Books وOpen Library لاستكمال بيانات الكتاب.'};
+      var checkbox = ui.el('input', {type:'checkbox'});
+      checkbox.checked = FC.storage.get('catalog.allowIsbn', false);
+      checkbox.onchange = function () { FC.storage.set('catalog.allowIsbn', checkbox.checked); };
+      card.appendChild(ui.el('label.fc-row', null, [checkbox, title[FC.i18n.lang()] || title.en]));
+      return card;
     }
     var c = ui.card({ key: 'kitaplik-ai', title: T('kb.ai'), icon: 'sparkles', desc: T('kb.ai.desc') });
     var cur = ''; try { cur = localStorage.getItem('kitaplik.geminiKey') || ''; } catch (e) { /* yoksay */ }
