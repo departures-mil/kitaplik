@@ -296,5 +296,23 @@
     return raw ? per.flatMap(page => page.lines.map(line => line.text)).join('\n') : extract(per);
   }
 
-  window.KitaplikOCR = { readBarcodes: readBarcodes, ocr: ocr, readPage: image => ocr([image], null, true), findIsbn: findIsbn, _extract: extract };
+  async function readPage(image) {
+    if (window.KitaplikAndroid && window.MobileModel && MobileModel.available(true)) {
+      try {
+        var scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        var result = await MobileModel.request([{role:'user', content:[
+          {type:'text', text:'Transcribe the visible text in its original language. Preserve line breaks. Return only the transcription. Return an empty string if unreadable.'},
+          {type:'image_url', image_url:{url:canvas.toDataURL('image/jpeg', 0.9)}}
+        ]}], true);
+        if (typeof result === 'string' && result.trim()) return result.trim();
+      } catch (error) { /* Read the same page with bundled OCR. */ }
+    }
+    return ocr([image], null, true);
+  }
+
+  window.KitaplikOCR = { readBarcodes: readBarcodes, ocr: ocr, readPage: readPage, findIsbn: findIsbn, _extract: extract };
 })();

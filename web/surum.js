@@ -1,10 +1,10 @@
 /* OTOMATİK: node tools/surum.js (kaynak: package.json + release-notes.json). Elle düzenlemeyin. */
 window.APP_RELEASE = {
- "version": "2.16.13",
+ "version": "2.16.14",
  "notes": {
-  "tr": "Telefonda uyumlu VS Code görsel modeli veya cihaz içi OCR kullanılır. Çevrimiçi ISBN kataloğuna sorgu göndermek için ayrı izin seçeneği eklendi.",
-  "en": "Use a compatible VS Code vision model or on-device OCR. A separate device preference enables online ISBN catalog lookups for missing book details.",
-  "ar": "استخدم نموذج رؤية متوافقًا أو قراءة النصوص على الجهاز. يتيح إذن منفصل البحث برقم ISBN عبر الإنترنت لاستكمال بيانات الكتاب."
+  "tr": "Kitap fotoğrafı ve sayfadan alıntı okuma, izinli görsel modeli kullanır ve gerektiğinde cihaz içi OCR’a geçer. Alıntı alanındaki yazılar korunur.",
+  "en": "Book capture and page quotations use the selected vision model with on-device OCR fallback. Reading a page preserves text already entered in the quotation.",
+  "ar": "تستخدم قراءة صور الكتب واقتباسات الصفحات نموذج الرؤية المحدد أو قراءة النصوص على الجهاز. يُحفظ النص المكتوب في حقل الاقتباس."
  }
 };
 window.KITAPLIK_SURUM = window.APP_RELEASE.version;

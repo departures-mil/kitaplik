@@ -49,7 +49,8 @@
     }
     pick.onchange = showExcerpts;
     showExcerpts();
-    const read = el('button.btn', { type: 'button', text: scan });
+    const engine = window.MobileModel && MobileModel.available(true) ? 'VS Code · ' + MobileModel.selection().id : 'OCR';
+    const read = el('button.btn', { type: 'button', text: scan + ' · ' + engine });
     read.onclick = async () => {
       const [file] = photo.files;
       if (!file) return;
@@ -60,7 +61,7 @@
         await image.decode();
         const result = await window.KitaplikOCR.readPage(image);
         if (!result.trim()) throw new Error('Empty OCR');
-        text.value = result;
+        text.value = text.value.trim() ? text.value + '\n' + result : result;
       } catch { ui.toast(failed, 'error'); }
       finally { URL.revokeObjectURL(url); read.disabled = false; }
     };
