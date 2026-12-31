@@ -297,7 +297,7 @@
   }
 
   async function readPage(image) {
-    if (window.KitaplikAndroid && window.MobileModel && MobileModel.available(true)) {
+    if ((window.KitaplikAndroid || window.windowsModel) && window.MobileModel && MobileModel.available(true)) {
       try {
         var scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight));
         var canvas = document.createElement('canvas');

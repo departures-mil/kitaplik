@@ -250,3 +250,5 @@ ipcMain.on('lan-sync', (e, name, ...args) => {
   try { e.returnValue = lan.syncCalls[name](...args); } catch { e.returnValue = ''; }
 });
 ipcMain.handle('lan-async', (_e, name, ...args) => lan.asyncCalls[name](...args));
+
+require('./windows-model');

@@ -6,7 +6,8 @@
     {id:'Qwen-4-35B-A3B-Abliterated', vision:true},
     {id:'Qwen-3.6-35B-A3B-Abliterated', vision:true}
   ];
-  const native = () => window.KitaplikAndroid;
+  if (window.windowsModel) models.push({id:'vscode-local',vision:true});
+  const native = () => window.windowsModel || window.KitaplikAndroid;
   const account = () => localStorage.getItem('mobileModel.account') || 'default';
   const waiting = new Map();
   let sequence = 0;
@@ -14,11 +15,13 @@
     const finish = waiting.get(id);
     if (finish) finish(answer);
   };
-  function selection() {
-    return models.find(m => m.id === localStorage.getItem('mobileModel.selection'));
+  function setting(visual) { return window.windowsModel && visual ? 'windowsModel.vision' : 'mobileModel.selection'; }
+  function selection(visual) {
+    return models.find(m => m.id === localStorage.getItem(setting(visual)));
   }
   function available(visual) {
-    const model = selection();
+    const model = selection(visual);
+    if (window.windowsModel) return !!model && (!visual || model.vision);
     return !!(model && native() && native().modelKeyHas && native().modelKeyHas(account()) && navigator.onLine && (!visual || model.vision) &&
       !FC.storage.get('update.localOnly', false));
   }
@@ -32,18 +35,27 @@
     const offline = {tr:'Cihazda işle', en:'Process on device', ar:'المعالجة على الجهاز'};
     select.add(new Option(offline[lang] || offline.en, ''));
     models.filter(m => !visual || m.vision).forEach(m => select.add(new Option(m.id, m.id)));
-    select.value = (selection() || {}).id || '';
+    select.value = (selection(visual) || {}).id || '';
     const input = FC.ui.el('input', {type:'password', autocomplete:'off', placeholder:'API key', dir:'ltr'});
-    input.disabled = !select.value;
+    input.disabled = !select.value || select.value === 'vscode-local';
     select.onchange = () => {
-      input.value = ''; input.disabled = !select.value;
-      localStorage.setItem('mobileModel.selection', select.value);
+      input.value = ''; input.disabled = !select.value || select.value === 'vscode-local';
+      localStorage.setItem(setting(visual), select.value);
     };
     input.onchange = () => { if (input.value.trim() && native().modelKeySave(account(), input.value.trim())) input.value = ''; };
     box.append(select, login, input);
     return box;
   }
   async function request(messages, visual) {
+    if (window.windowsModel && selection(visual)) {
+      const selected = selection(visual);
+      const send = model => window.windowsModel.request(account(),JSON.stringify({model,messages,temperature:0}));
+      let reply;
+      if (selected.id !== 'vscode-local' && (!visual || selected.vision) && native().modelKeyHas(account()) && navigator.onLine && !FC.storage.get('update.localOnly',false)) reply = await send(selected.id);
+      if (!reply) reply = await send('vscode-local');
+      if (!reply) throw Error('OFFLINE');
+      return JSON.parse(reply).choices[0].message.content;
+    }
     if (!available(visual)) throw new Error('OFFLINE');
     const body = JSON.stringify({model:selection().id, messages, temperature:0});
     const id = String(++sequence);

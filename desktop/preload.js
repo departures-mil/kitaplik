@@ -35,3 +35,9 @@ contextBridge.exposeInMainWorld('kitaplikDesktop', {
 });
 
 // Asistan Agent paylaşımı: ortak çekirdekte (fc-preload.js → window.fcHost.agent; fc-electron-main.js fc:agent:*).
+
+contextBridge.exposeInMainWorld('windowsModel', {
+  modelKeyHas: account => ipcRenderer.sendSync('model:credential',account),
+  modelKeySave: (account,key) => ipcRenderer.sendSync('model:credential',account,key),
+  request: (account,body) => ipcRenderer.invoke('model:request',account,body)
+});

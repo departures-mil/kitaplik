@@ -154,7 +154,7 @@
   try { if (ESKI && FC.storage.get('onboarding.done', null) == null) FC.storage.set('onboarding.done', true); } catch (e) { /* yoksay */ }
   // Kendi Gemini anahtarı: çekirdek (fc.ai) ↔ uygulama (kitaplik.geminiKey)
   try { var gk = localStorage.getItem('kitaplik.geminiKey'); if (gk && !FC.storage.get('ai', null)) FC.storage.set('ai', { provider: 'gemini', key: gk }); } catch (e) { /* yoksay */ }
-  FC.init({ app: APP, repo: REPO, agent: AND ? MobileModel.agent(APP) : undefined, version: VER, setupChannel: FC.host.kind === 'android' ? undefined : 'win-setup', announcements: true, whatsnew: false, onboarding: false });
+  FC.init({ app: APP, repo: REPO, agent: (AND || window.windowsModel) ? MobileModel.agent(APP) : undefined, version: VER, setupChannel: FC.host.kind === 'android' ? undefined : 'win-setup', announcements: true, whatsnew: false, onboarding: false });
 
   function ayar() { try { return JSON.parse(localStorage.getItem('kitaplik.v2') || '{}').settings || {}; } catch (e) { return {}; } }
   function projeId() { var a = ayar(), fc = a.firebaseConfig; try { if (typeof fc === 'string') fc = JSON.parse(fc); } catch (e) { fc = null; } return (a.libraryCode && fc && fc.projectId) || ''; }
@@ -287,7 +287,7 @@
     return c;
   }
   function aiKart() {
-    if (AND) {
+    if (AND || window.windowsModel) {
       var notice = {
         tr:'Seçilen kitap fotoğraflarını ve asistan kullanım sayılarını modele göndermeye izin vermek için bir model seçin. Cihazda işlem seçeneği yerel OCR kullanır.',
         en:'Select a model to allow processing of selected book photos and assistant usage counts. On-device processing uses local OCR.',
@@ -301,6 +301,7 @@
       checkbox.checked = FC.storage.get('catalog.allowIsbn', false);
       checkbox.onchange = function () { FC.storage.set('catalog.allowIsbn', checkbox.checked); };
       card.appendChild(ui.el('label.fc-row', null, [checkbox, title[FC.i18n.lang()] || title.en]));
+      if (window.windowsModel) card.appendChild(MobileModel.card('Asistan · Assistant · المساعد', false));
       return card;
     }
     var c = ui.card({ key: 'kitaplik-ai', title: T('kb.ai'), icon: 'sparkles', desc: T('kb.ai.desc') });

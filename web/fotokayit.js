@@ -158,7 +158,7 @@
       autoSave = au.checked; try { localStorage.setItem('kitaplik.fotoOtoKaydet', autoSave ? '1' : '0'); } catch (e) {}
     });
     q('#pfKey').addEventListener('click', function () {
-      if (isAndroid) {
+      if (isAndroid || window.windowsModel) {
         FC.ui.modal({title:'VS Code', body:Kabuk.modelCard()});
         return;
       }
@@ -330,7 +330,7 @@
   SCHEMA.properties.coverPhoto = { type: 'INTEGER' };
 
   async function askAI(b64s) {
-    if (isAndroid) {
+    if (isAndroid || window.windowsModel) {
       var content = [{type:'text', text:PROMPT + ' Return one JSON object with fields: ' + FIELDS.concat(['notes','coverPhoto']).join(', ')}];
       b64s.forEach(function (data) { content.push({type:'image_url', image_url:{url:'data:image/jpeg;base64,' + data}}); });
       var text = await MobileModel.request([{role:'user',content:content}], true);
@@ -493,7 +493,7 @@
   }
   var keyKnown = null;
   function apiKeyCached() {
-    if (isAndroid) return MobileModel.available(true);
+    if (isAndroid || window.windowsModel) return MobileModel.available(true);
     if (keyKnown === null) { keyKnown = false; apiKey().then(function (k) { keyKnown = !!k; if (k) refreshChip(); }); }
     return keyKnown;
   }
@@ -540,8 +540,8 @@
       var isbn = await findBarcode(imgs);
 
       var ai = null, aiErr = '';
-      if (navigator.onLine && (!isAndroid || MobileModel.available(true))) {
-        status(isAndroid ? 'VS Code · ' + MobileModel.selection().id : T.ai, 'busy');
+      if ((window.windowsModel || isAndroid) ? MobileModel.available(true) : navigator.onLine) {
+        status((isAndroid || window.windowsModel) ? 'VS Code · ' + MobileModel.selection(true).id : T.ai, 'busy');
         try { ai = await askAI(imgs.map(function (im) { return toJpeg(im, 1600, 0.85); })) || {}; } catch (e) { aiErr = e.message; ai = null; }
       } else aiErr = T.offline;
 
@@ -559,7 +559,7 @@
       isbn = isbn || normIsbn(ai.isbn);
       var ext = {};
       var weak = !ai.title || !ai.author || !ai.publisher || !ai.printYear || !ai.pageCount;
-      var catalogAllowed = !isAndroid || (MobileModel.selection() && !FC.storage.get('update.localOnly', false) && FC.storage.get('catalog.allowIsbn', false));
+      var catalogAllowed = (!isAndroid && !window.windowsModel) || (MobileModel.selection(true) && !FC.storage.get('update.localOnly', false) && FC.storage.get('catalog.allowIsbn', false));
       if (catalogAllowed && isbn && weak && navigator.onLine) { status(T.lookup, 'busy'); ext = await lookupIsbn(isbn); }
 
       var data = {};

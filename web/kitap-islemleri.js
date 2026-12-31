@@ -49,7 +49,7 @@
     }
     pick.onchange = showExcerpts;
     showExcerpts();
-    const engine = window.MobileModel && MobileModel.available(true) ? 'VS Code · ' + MobileModel.selection().id : 'OCR';
+    const engine = window.MobileModel && MobileModel.available(true) ? 'VS Code · ' + MobileModel.selection(true).id : 'OCR';
     const read = el('button.btn', { type: 'button', text: scan + ' · ' + engine });
     read.onclick = async () => {
       const [file] = photo.files;
