@@ -301,7 +301,7 @@
       checkbox.checked = FC.storage.get('catalog.allowIsbn', false);
       checkbox.onchange = function () { FC.storage.set('catalog.allowIsbn', checkbox.checked); };
       card.appendChild(ui.el('label.fc-row', null, [checkbox, title[FC.i18n.lang()] || title.en]));
-      if (window.windowsModel) card.appendChild(MobileModel.card('Asistan · Assistant · المساعد', false));
+      card.appendChild(MobileModel.card('Asistan · Assistant · المساعد', false));
       return card;
     }
     var c = ui.card({ key: 'kitaplik-ai', title: T('kb.ai'), icon: 'sparkles', desc: T('kb.ai.desc') });

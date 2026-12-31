@@ -16,16 +16,21 @@
     const finish = waiting.get(id);
     if (finish) finish(answer);
   };
-  function setting(visual) { return window.windowsModel && visual ? 'windowsModel.vision' : 'mobileModel.selection'; }
+  function setting(visual) { return visual ? (window.windowsModel ? 'windowsModel.vision' : 'mobileModel.vision') : 'mobileModel.selection'; }
+  function savedSelection(visual) {
+    const value = localStorage.getItem(setting(visual));
+    if (value != null || !visual || window.windowsModel) return value;
+    return localStorage.getItem('mobileModel.selection');
+  }
   function selection(visual) {
-    const saved = localStorage.getItem(setting(visual));
+    const saved = savedSelection(visual);
     const selected = models.find(model => model.id === saved);
     if (saved != null && !selected) return undefined;
     if (visual && (!selected || !selected.vision)) return models[1];
     return selected || models[0];
   }
   function onlineAllowed(visual) {
-    const saved = localStorage.getItem(setting(visual));
+    const saved = savedSelection(visual);
     const consent = localStorage.getItem('mobileModel.allowOnline.' + setting(visual));
     if (consent === 'yes' || consent === 'no') return consent === 'yes';
     return models.some(m => m.id === saved && m.id !== 'vscode-local' && (!visual || m.vision));
@@ -52,6 +57,7 @@
     select.onchange = () => {
       input.value = ''; input.disabled = !select.value || select.value === 'vscode-local';
       localStorage.setItem(setting(visual), select.value);
+      permission.onchange();
     };
     input.onchange = () => { if (input.value.trim() && native().modelKeySave(account(visual), input.value.trim())) input.value = ''; };
     const permission = FC.ui.el('input', {type:'checkbox'});

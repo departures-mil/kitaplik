@@ -199,7 +199,7 @@ test('2.15.2: Arapçada ödünç satırı çevrilir, firebaseConfig alanı solda
 test('Android vision request requires a compatible selected model and device credential', async () => {
   const model = {id:'Qwen-4-35B-A3B-Abliterated', has:true, offline:false};
   const calls = [];
-  const env = {window:{}, localStorage:{getItem:k=>k.endsWith('selection') ? model.id : 'test'},
+  const env = {window:{}, localStorage:{getItem:k=>k === 'mobileModel.selection' ? model.id : k === 'mobileModel.account' ? 'test' : null},
     navigator:{onLine:true}, FC:{storage:{get:()=>model.offline}}, setTimeout, clearTimeout};
   env.window.KitaplikAndroid = {modelKeyHas:()=>model.has, modelRequest(id, account, body) {
     calls.push(JSON.parse(body));
@@ -228,4 +228,26 @@ test('Windows page OCR and assistant send through their own selected accounts', 
   await env.window.MobileModel.request([],true);
   await env.window.MobileModel.request([],false);
   assert.deepEqual(requests,[['qa-library',prefs.get('windowsModel.vision')],['qa-advisor',prefs.get('mobileModel.selection')]]);
+});
+
+
+test('fresh model settings route synthetic text and photos without persisting a choice', async () => {
+  for (const windows of [true, false]) {
+    const prefs = new Map();
+    const sent = [];
+    const result = JSON.stringify({choices:[{message:{content:'synthetic'}}]});
+    const bridge = {modelKeyHas:()=>true,
+      request:async (_, body)=>{ sent.push(JSON.parse(body).model); return result; },
+      modelRequest:(id, _, body)=>{ sent.push(JSON.parse(body).model); env.window.mobileModelResult(id, result); }};
+    const env = {window:{[windows ? 'windowsModel' : 'KitaplikAndroid']:bridge}, localStorage:{getItem:k=>prefs.get(k) ?? null},
+      navigator:{onLine:true}, FC:{storage:{get:()=>false}}, setTimeout, clearTimeout};
+    require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '../web/mobile-model.js'),'utf8'), env);
+    const model = env.window.MobileModel;
+    prefs.set('mobileModel.allowOnline.mobileModel.selection','yes');
+    prefs.set('mobileModel.allowOnline.windowsModel.vision','yes');
+    prefs.set('mobileModel.allowOnline.mobileModel.vision','yes');
+    for (const visual of [false,true,false]) await model.request([{role:'user',content:'Synthetic book'}], visual);
+    assert.deepEqual(sent,['DeepSeek-V4.1-Flash-1214-UNCENSORED','Qwen-4-35B-A3B-Abliterated','DeepSeek-V4.1-Flash-1214-UNCENSORED']);
+    assert.equal(prefs.has('mobileModel.selection'),false);
+  }
 });
